@@ -42,7 +42,7 @@ namespace Anthropic.Controllers
             _httpClient = httpClientFactory.CreateClient();
             _logger = logger;
 
-            _apiKey = _configuration["Anthropic:ApiKey"] ?? _configuration["Groq:ApiKey"] ?? string.Empty;
+            _apiKey = _configuration["Groq:ApiKey"] ?? string.Empty;
             _mcpServerUrl = _configuration["Mcp:ServerUrl"] ?? "http://127.0.0.1:8001";
             _maxIterations = _configuration.GetValue<int>("Mcp:MaxIterations", 10);
             _toolTimeout = _configuration.GetValue<int>("Mcp:ToolTimeout", 30);

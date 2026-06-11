@@ -55,7 +55,7 @@ namespace Anthropic.Controllers
 
         public PdfController(IConfiguration configuration, IHttpClientFactory httpClientFactory, ILogger<PdfController> logger)
         {
-            _apiKey = configuration["Anthropic:ApiKey"] ?? configuration["Groq:ApiKey"] ?? string.Empty;
+            _apiKey = configuration["Groq:ApiKey"] ?? string.Empty;
             _httpClient = httpClientFactory.CreateClient();
             _logger = logger;
         }

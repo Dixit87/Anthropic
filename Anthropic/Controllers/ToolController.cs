@@ -26,7 +26,7 @@ namespace Anthropic.Controllers
             _httpClientFactory = httpClientFactory;
             _logger = logger;
 
-            _apiKey = configuration["Anthropic:ApiKey"] ?? configuration["Groq:ApiKey"] ?? string.Empty;
+            _apiKey = configuration["Groq:ApiKey"] ?? string.Empty;
             _serperApiKey = configuration["Serper:ApiKey"] ?? string.Empty;
         }
 

@@ -53,7 +53,7 @@ namespace Anthropic.Controllers
             _cache = cache;
             _logger = logger;
 
-            _apiKey = configuration["Anthropic:ApiKey"] ?? configuration["Groq:ApiKey"] ?? string.Empty;
+            _apiKey = configuration["Groq:ApiKey"] ?? string.Empty;
             _mcpServerUrl = configuration["Mcp:ServerUrl"] ?? "http://127.0.0.1:8001";
             _maxTokens = configuration.GetValue<int>("Groq:MaxTokens", 4096);
             _chatTimeout = configuration.GetValue<int>("Groq:ChatTimeout", 60);
