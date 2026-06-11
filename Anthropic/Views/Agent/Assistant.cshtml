@@ -1,0 +1,1442 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    Layout = null;
+    var requestToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
+}
+@* 
+    Razor Template: AI Assistant with MCP Support
+    File: Views/Agent/Assistant.cshtml
+    Description: Complete AI Assistant interface with document analysis, tool use, RAG, evaluation, workflows, and MCP server integration.
+*@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="@requestToken">
+    <title>AI Assistant with MCP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        surface: '#0d1117',
+                        card:    '#161b27',
+                        border:  '#21262d',
+                        accent:  '#c96442',
+                        muted:   '#8b949e',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <style>
+        * { box-sizing: border-box; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #21262d; border-radius: 4px; }
+        .msg-content p       { margin: 0 0 8px 0; line-height: 1.65; }
+        .msg-content p:last-child { margin-bottom: 0; }
+        .msg-content h1,.msg-content h2,.msg-content h3 { color: #fff; font-weight: 600; margin: 14px 0 6px; }
+        .msg-content h1 { font-size: 15px; }
+        .msg-content h2 { font-size: 14px; }
+        .msg-content h3 { font-size: 13px; }
+        .msg-content ul,.msg-content ol { margin: 6px 0 6px 18px; padding: 0; }
+        .msg-content li { margin-bottom: 4px; line-height: 1.6; }
+        .msg-content strong { color: #e6edf3; font-weight: 600; }
+        .msg-content em { color: #8b949e; font-style: italic; }
+        .msg-content a { color: #c96442; text-decoration: underline; }
+        .msg-content pre {
+            background: #0d1117;
+            border: 1px solid #21262d;
+            border-radius: 8px;
+            padding: 14px 16px;
+            overflow-x: auto;
+            margin: 10px 0;
+            position: relative;
+        }
+        .msg-content pre code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12.5px;
+            line-height: 1.7;
+            color: #e6edf3;
+            background: transparent;
+            padding: 0;
+            border-radius: 0;
+        }
+        .msg-content code {
+            background: #1c2128;
+            color: #79c0ff;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
+        .msg-content blockquote {
+            border-left: 3px solid #c96442;
+            padding: 6px 12px;
+            margin: 8px 0;
+            color: #8b949e;
+            font-style: italic;
+            background: #161b27;
+            border-radius: 0 6px 6px 0;
+        }
+        .thinking-block {
+            background: #0f1923;
+            border: 1px solid #1e3a5f;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+        }
+        .thinking-block summary {
+            color: #58a6ff;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            cursor: pointer;
+            user-select: none;
+        }
+        .thinking-block .thinking-text {
+            color: #8b949e;
+            font-size: 12px;
+            line-height: 1.6;
+            margin-top: 8px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .dot { animation: bounce 1.3s infinite ease-in-out; display: inline-block; }
+        .dot:nth-child(2) { animation-delay: 0.15s; }
+        .dot:nth-child(3) { animation-delay: 0.3s; }
+        @@keyframes bounce {
+            0%,60%,100% { transform: translateY(0); opacity: 0.3; }
+            30%          { transform: translateY(-5px); opacity: 1; }
+        }
+        .tab-btn.active { background: #c96442 !important; color: #fff !important; }
+        .sbadge {
+            font-size: 10px; font-weight: 700; letter-spacing: 0.07em;
+            text-transform: uppercase; padding: 2px 7px; border-radius: 4px;
+            background: rgba(201,100,66,.12); color: #c96442;
+            border: 1px solid rgba(201,100,66,.25);
+        }
+        .msg-in { animation: fadein .2s ease; }
+        @@keyframes fadein { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
+        .tool-pill {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: #1c2128; border: 1px solid #21262d;
+            color: #8b949e; font-size: 10.5px; padding: 2px 8px;
+            border-radius: 999px; margin: 2px 2px 0 0;
+        }
+        .search-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: #0f2a1a; border: 1px solid #155724;
+            color: #3fb950; font-size: 10.5px; padding: 2px 8px;
+            border-radius: 999px; margin: 2px 2px 0 0;
+        }
+        .mcp-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: #1a2a3a; border: 1px solid #2d4a6e;
+            color: #58a6ff; font-size: 10.5px; padding: 2px 8px;
+            border-radius: 999px; margin: 2px 2px 0 0;
+        }
+        textarea:focus { outline: none; box-shadow: 0 0 0 1.5px #c96442; border-radius: 12px; }
+        .wf-btn { transition: all .15s; }
+        .wf-btn.active { background: #c96442; color: #fff; }
+        .file-preview {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #1c2128;
+            border: 1px solid #21262d;
+            border-radius: 8px;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            max-width: 300px;
+        }
+        .file-preview img {
+            width: 40px;
+            height: 40px;
+            object-fit: cover;
+            border-radius: 6px;
+            border: 1px solid #21262d;
+        }
+        .file-preview .file-icon {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #0d1117;
+            border-radius: 6px;
+            border: 1px solid #21262d;
+            font-size: 18px;
+        }
+        .file-preview .file-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .file-preview .file-name {
+            font-size: 12px;
+            color: #e6edf3;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .file-preview .file-size {
+            font-size: 10px;
+            color: #8b949e;
+        }
+        .file-preview .file-remove {
+            cursor: pointer;
+            color: #8b949e;
+            padding: 4px;
+            border-radius: 4px;
+            transition: all 0.15s;
+        }
+        .file-preview .file-remove:hover {
+            color: #f85149;
+            background: rgba(248,81,73,0.1);
+        }
+        .upload-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: #1c2128;
+            border: 1px solid #21262d;
+            color: #8b949e;
+            cursor: pointer;
+            transition: all 0.15s;
+            flex-shrink: 0;
+        }
+        .upload-btn:hover {
+            background: #21262d;
+            color: #c96442;
+            border-color: #c96442;
+        }
+        .upload-btn.has-file {
+            background: rgba(201,100,66,0.15);
+            border-color: #c96442;
+            color: #c96442;
+        }
+        .server-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #1c2128;
+            border-radius: 20px;
+            padding: 3px 10px;
+            font-size: 11px;
+        }
+        .server-online {
+            background: #2ea043;
+            border-radius: 50%;
+            width: 8px;
+            height: 8px;
+            display: inline-block;
+        }
+        .server-offline {
+            background: #f85149;
+            border-radius: 50%;
+            width: 8px;
+            height: 8px;
+            display: inline-block;
+        }
+    </style>
+</head>
+
+<body class="bg-surface text-gray-300 font-sans h-screen flex flex-col overflow-hidden">
+
+@* HEADER *@
+<header class="bg-card border-b border-border px-4 py-2.5 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-accent/20 border border-accent/40 flex items-center justify-center">
+            <svg class="w-4 h-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+        </div>
+        <div>
+            <p class="text-sm font-semibold text-white leading-none">AI Assistant with MCP</p>
+            <p class="text-xs text-muted">Groq · MCP Tools · Universal Document AI</p>
+        </div>
+    </div>
+
+    @* MCP Server Status *@
+    <div id="mcp-status" class="server-badge ml-auto mr-3">
+        <span class="server-offline"></span>
+        <span class="text-xs text-muted">MCP Server: Checking...</span>
+    </div>
+
+    <div class="hidden md:flex items-center gap-0.5 bg-surface border border-border rounded-lg p-0.5">
+        @foreach(var item in new Dictionary<string, string> { {"chat","Chat"}, {"stream","Stream"}, {"tools","Tools"}, {"mcp","MCP Tools"}, {"rag","RAG"}, {"eval","Eval"}, {"workflow","Workflow"} })
+        {
+            var id = item.Key;
+            var label = item.Value;
+            <button onclick="setTab('@id')" id="tab-@id"
+                class="tab-btn @(id == "chat" ? "active" : "") text-xs px-3 py-1.5 rounded-md font-medium text-muted transition-colors">
+                @label
+            </button>
+        }
+    </div>
+
+    <button id="clear-btn" class="text-xs text-muted hover:text-white bg-surface hover:bg-border border border-border px-3 py-1.5 rounded-lg transition-colors">
+        Clear
+    </button>
+</header>
+
+
+@* MAIN *@
+<div class="flex-1 overflow-hidden flex flex-col">
+
+
+    @* TAB: CHAT *@
+    <div id="pane-chat" class="flex-1 flex flex-col overflow-hidden">
+
+        <div class="bg-card border-b border-border px-4 py-2 flex items-center gap-4 shrink-0 flex-wrap">
+            <span class="sbadge">Multi-turn Chat</span>
+
+            <div class="flex items-center gap-2">
+                <label class="text-xs text-muted">Temp</label>
+                <input id="temperature" type="range" min="0" max="1" step="0.1" value="0.7"
+                    class="w-20 accent-accent cursor-pointer">
+                <span id="temp-val" class="text-xs text-white font-mono w-6">0.7</span>
+            </div>
+
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="opt-structured" type="checkbox" class="accent-accent rounded">
+                <span class="text-xs text-muted">JSON Mode</span>
+            </label>
+
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="opt-web-search" type="checkbox" class="accent-accent rounded">
+                <span class="text-xs text-muted">Web Search</span>
+            </label>
+        </div>
+
+        <div id="chat-messages" class="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-4">
+            <div class="msg-in flex items-start gap-3 max-w-2xl">
+                <div class="w-7 h-7 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center shrink-0 text-accent text-xs font-bold select-none">A</div>
+                <div class="bg-card border border-border rounded-2xl rounded-tl-sm p-4 text-sm">
+                    <p class="text-white font-semibold mb-1">Hello! I'm your AI Assistant.</p>
+                    <p class="text-muted text-sm">Ask me anything or upload files (PDF, Word, Excel, images, code files) for analysis. I can read and understand all document types.</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <span class="sbadge">PDF</span>
+                        <span class="sbadge">Word</span>
+                        <span class="sbadge">Excel</span>
+                        <span class="sbadge">Images</span>
+                        <span class="sbadge">Code</span>
+                        <span class="sbadge">Chat</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-card border-t border-border p-3 shrink-0">
+            <div id="file-preview-container" class="px-1 mb-2"></div>
+            <div class="flex gap-2 items-end">
+                <button id="upload-btn" class="upload-btn" title="Upload file">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                </button>
+                <input id="file-input" type="file" class="hidden" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.json,.xml,.html,.php,.js,.ts,.jsx,.tsx,.css,.py,.java,.cpp,.c,.cs,.go,.rb,.rs,.swift,.kt,.sh,.zip,.rar,.jpg,.jpeg,.png,.gif,.webp,.bmp,.svg,.tiff,.tif,.ico,.heic,.heif,.avif">
+                <textarea id="chat-input" rows="1" placeholder="Ask anything or upload a file..."
+                    class="flex-1 bg-surface border border-border text-white text-sm rounded-xl px-4 py-3 resize-none min-h-[44px] max-h-[120px] font-sans"></textarea>
+                <button id="chat-send"
+                    class="bg-accent hover:bg-accent/80 disabled:opacity-40 disabled:cursor-not-allowed text-white px-4 py-3 rounded-xl text-sm font-medium shrink-0 flex items-center gap-1.5 transition-opacity">
+                    <span id="send-label">Send</span>
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                    </svg>
+                </button>
+            </div>
+            <p class="text-[10px] text-muted mt-1.5 px-1">Supported: PDF, Word, Excel, PPT, Images, Code files, ZIP, CSV, TXT</p>
+        </div>
+    </div>
+
+
+    @* TAB: STREAM *@
+    <div id="pane-stream" class="flex-1 flex flex-col overflow-hidden hidden">
+
+        <div class="bg-card border-b border-border px-4 py-2 flex items-center gap-2 shrink-0">
+            <span class="sbadge">Streaming</span>
+            <span class="text-xs text-muted">Tokens appear in real-time as the model generates them</span>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+            <div id="stream-output"
+                class="bg-card border border-border rounded-xl p-5 min-h-[220px] text-sm text-gray-300 leading-relaxed font-mono whitespace-pre-wrap">
+                <span class="text-muted italic text-xs">Stream output will appear here token by token...</span>
+            </div>
+            <div id="stream-stats" class="hidden text-xs text-muted flex items-center gap-3">
+                <span><span id="stream-token-count">0</span> chunks received</span>
+                <span><span id="stream-elapsed">0.0</span>s</span>
+            </div>
+        </div>
+
+        <div class="bg-card border-t border-border p-3 shrink-0">
+            <div class="flex gap-2 items-end">
+                <textarea id="stream-input" rows="1" placeholder="Enter message to stream..."
+                    class="flex-1 bg-surface border border-border text-white text-sm rounded-xl px-4 py-3 resize-none min-h-[44px] max-h-[120px] font-sans"></textarea>
+                <button id="stream-send"
+                    class="bg-accent hover:bg-accent/80 disabled:opacity-40 text-white px-4 py-3 rounded-xl text-sm font-medium shrink-0 transition-opacity">
+                    Stream
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    @* TAB: TOOLS *@
+    <div id="pane-tools" class="flex-1 flex flex-col overflow-hidden hidden">
+
+        <div class="bg-card border-b border-border px-4 py-2 flex items-center gap-2 shrink-0">
+            <span class="sbadge">Tool Use</span>
+            <span class="text-xs text-muted">Groq calls DB tools, web search, text editor</span>
+        </div>
+
+        <div id="tools-messages" class="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-4">
+            <div class="msg-in flex items-start gap-3 max-w-2xl">
+                <div class="w-7 h-7 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center shrink-0 text-accent text-xs font-bold">A</div>
+                <div class="bg-card border border-border rounded-2xl rounded-tl-sm p-4 text-sm">
+                    <p class="text-white font-semibold mb-3">Tool Use Mode — I can call these tools:</p>
+                    <div class="space-y-1.5">
+                        @foreach(var item in new Dictionary<string, string> { {"get_user","Fetch user from DB by ID"}, {"search_posts","Search blog posts by keyword"}, {"get_database_stats","Count records in any table"}, {"web_search","Search the web via DuckDuckGo/Serper"}, {"text_edit","Edit, summarize, or rewrite text"} })
+                        {
+                            var tool = item.Key;
+                            var desc = item.Value;
+                            <div class="flex items-center gap-2 bg-surface border border-border rounded-lg px-3 py-2">
+                                <code class="text-accent text-xs">@tool</code>
+                                <span class="text-xs text-muted">— @desc</span>
+                            </div>
+                        }
+                    </div>
+                    <p class="text-xs text-muted mt-3 italic">Try: "How many users are in the DB?" or "Search for posts about API"</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-card border-t border-border p-3 shrink-0">
+            <div class="flex gap-2 items-end">
+                <textarea id="tools-input" rows="1" placeholder="Ask something that needs a tool..."
+                    class="flex-1 bg-surface border border-border text-white text-sm rounded-xl px-4 py-3 resize-none min-h-[44px] max-h-[120px] font-sans"></textarea>
+                <button id="tools-send"
+                    class="bg-accent hover:bg-accent/80 disabled:opacity-40 text-white px-4 py-3 rounded-xl text-sm font-medium shrink-0 transition-opacity">
+                    Send
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    @* TAB: MCP TOOLS (New) *@
+    <div id="pane-mcp" class="flex-1 flex flex-col overflow-hidden hidden">
+
+        <div class="bg-card border-b border-border px-4 py-2 flex items-center gap-4 shrink-0 flex-wrap">
+            <span class="sbadge">MCP Tools</span>
+            <div class="flex items-center gap-2">
+                <button id="mcp-connect-btn" class="text-xs bg-surface hover:bg-border border border-border px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                    Connect to MCP Server
+                </button>
+                <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                    <input id="mcp-memory-toggle" type="checkbox" checked class="accent-accent rounded">
+                    <span class="text-xs text-muted">Session Memory</span>
+                </label>
+            </div>
+            <div id="mcp-tools-list" class="text-xs text-muted ml-auto">Tools loaded: 0</div>
+        </div>
+
+        <div id="mcp-messages" class="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-4">
+            <div class="msg-in flex items-start gap-3 max-w-2xl">
+                <div class="w-7 h-7 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center shrink-0 text-accent text-xs font-bold">M</div>
+                <div class="bg-card border border-border rounded-2xl rounded-tl-sm p-4 text-sm">
+                    <p class="text-white font-semibold mb-2">MCP (Model Context Protocol) Tools</p>
+                    <p class="text-muted text-sm mb-3">I can use external tools via the MCP server. Available tools include:</p>
+                    <div id="mcp-available-tools" class="space-y-2 mb-3">
+                        <div class="text-xs text-muted italic">Click "Connect to MCP Server" to see available tools.</div>
+                    </div>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <span class="mcp-badge">📁 Read Files</span>
+                        <span class="mcp-badge">🗄️ Query Database</span>
+                        <span class="mcp-badge">⚙️ Run Artisan Commands</span>
+                        <span class="mcp-badge">🔍 Search Code</span>
+                        <span class="mcp-badge">🔄 Get Routes</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-card border-t border-border p-3 shrink-0">
+            <div class="flex gap-2 items-end">
+                <textarea id="mcp-input" rows="1" placeholder="Ask me to use MCP tools (e.g., 'Show me all database tables' or 'List all routes')..."
+                    class="flex-1 bg-surface border border-border text-white text-sm rounded-xl px-4 py-3 resize-none min-h-[44px] max-h-[120px] font-sans"></textarea>
+                <button id="mcp-send"
+                    class="bg-accent hover:bg-accent/80 disabled:opacity-40 text-white px-4 py-3 rounded-xl text-sm font-medium shrink-0 transition-opacity">
+                    Send
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    @* TAB: RAG *@
+    <div id="pane-rag" class="flex-1 flex flex-col overflow-hidden hidden">
+
+        <div class="bg-card border-b border-border px-4 py-2 flex items-center gap-3 shrink-0 flex-wrap">
+            <span class="sbadge">RAG</span>
+            <div class="flex items-center gap-2">
+                <label class="text-xs text-muted">Method:</label>
+                <select id="rag-method" class="bg-surface border border-border text-white text-xs rounded-lg px-2 py-1.5">
+                    <option value="bm25">BM25 Keyword</option>
+                    <option value="semantic">Semantic</option>
+                    <option value="hybrid">Hybrid (Best)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+            <div class="bg-card border border-border rounded-xl p-4">
+                <label class="block text-xs font-semibold text-white uppercase tracking-wider mb-2">Step 1 — Paste Document</label>
+                <textarea id="rag-document" rows="5" placeholder="Paste your document here. I will chunk it and search for relevant sections."
+                    class="w-full bg-surface border border-border text-white text-sm rounded-lg px-3 py-2.5 resize-none focus:outline-none focus:shadow-[0_0_0_1.5px_#c96442] font-sans"></textarea>
+            </div>
+
+            <div class="bg-card border border-border rounded-xl p-4">
+                <label class="block text-xs font-semibold text-white uppercase tracking-wider mb-2">Step 2 — Ask a Question</label>
+                <div class="flex gap-2">
+                    <input id="rag-question" type="text" placeholder="What does the document say about...?"
+                        class="flex-1 bg-surface border border-border text-white text-sm rounded-lg px-3 py-2.5 focus:outline-none focus:shadow-[0_0_0_1.5px_#c96442]">
+                    <button id="rag-send" class="bg-accent hover:bg-accent/80 disabled:opacity-40 text-white px-5 py-2.5 rounded-lg text-sm font-medium shrink-0 transition-opacity">Query</button>
+                </div>
+            </div>
+
+            <div id="rag-result" class="hidden bg-card border border-border rounded-xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-semibold text-white uppercase tracking-wider">Answer</span>
+                    <div class="flex items-center gap-2">
+                        <span id="rag-badge" class="sbadge">bm25</span>
+                        <span id="rag-info" class="text-xs text-muted"></span>
+                    </div>
+                </div>
+                <div id="rag-answer" class="text-sm text-gray-300 leading-relaxed msg-content"></div>
+                <div id="rag-chunks-preview" class="mt-4 space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+
+    @* TAB: EVAL *@
+    <div id="pane-eval" class="flex-1 flex flex-col overflow-hidden hidden">
+
+        <div class="bg-card border-b border-border px-4 py-2 flex items-center gap-2 shrink-0">
+            <span class="sbadge">Eval</span>
+            <span class="text-xs text-muted">Generate datasets · Run evals · Grade with model or code</span>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+            <div class="bg-card border border-border rounded-xl p-4">
+                <h3 class="text-sm font-semibold text-white mb-3">Run Eval Workflow</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div class="md:col-span-1">
+                        <label class="text-xs text-muted block mb-1">Topic</label>
+                        <input id="eval-topic" type="text" placeholder="e.g. ASP.NET Core migrations"
+                            class="w-full bg-surface border border-border text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:shadow-[0_0_0_1.5px_#c96442]">
+                    </div>
+                    <div>
+                        <label class="text-xs text-muted block mb-1">Grading</label>
+                        <select id="eval-grading" class="w-full bg-surface border border-border text-white text-sm rounded-lg px-3 py-2">
+                            <option value="model">Claude Grading</option>
+                            <option value="code">Code Grading</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs text-muted block mb-1">Tests</label>
+                        <select id="eval-num" class="w-full bg-surface border border-border text-white text-sm rounded-lg px-3 py-2">
+                            <option value="3">3 tests</option>
+                            <option value="5">5 tests</option>
+                        </select>
+                    </div>
+                </div>
+                <button id="eval-run" class="mt-3 bg-accent hover:bg-accent/80 disabled:opacity-40 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-opacity">
+                    Run Eval
+                </button>
+            </div>
+
+            <div id="eval-results" class="hidden space-y-3">
+                <div class="bg-card border border-border rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-semibold text-white">Results</h3>
+                        <span id="eval-grading-label" class="sbadge"></span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-3 text-center">
+                        <div class="bg-surface border border-border rounded-lg p-3">
+                            <div id="eval-total" class="text-2xl font-bold text-white">—</div>
+                            <div class="text-xs text-muted mt-0.5">Total</div>
+                        </div>
+                        <div class="bg-surface border border-border rounded-lg p-3">
+                            <div id="eval-passed" class="text-2xl font-bold text-green-400">—</div>
+                            <div class="text-xs text-muted mt-0.5">Passed</div>
+                        </div>
+                        <div class="bg-surface border border-border rounded-lg p-3">
+                            <div id="eval-failed" class="text-2xl font-bold text-red-400">—</div>
+                            <div class="text-xs text-muted mt-0.5">Failed</div>
+                        </div>
+                        <div class="bg-surface border border-border rounded-lg p-3">
+                            <div id="eval-avg" class="text-2xl font-bold text-accent">—</div>
+                            <div class="text-xs text-muted mt-0.5">Avg Score</div>
+                        </div>
+                    </div>
+                </div>
+                <div id="eval-individual" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+
+    @* TAB: WORKFLOW *@
+    <div id="pane-workflow" class="flex-1 flex flex-col overflow-hidden hidden">
+
+        <div class="bg-card border-b border-border px-4 py-2 flex items-center gap-3 shrink-0 flex-wrap">
+            <span class="sbadge">Workflows</span>
+            <div class="flex items-center gap-0.5 bg-surface border border-border rounded-md p-0.5">
+                @foreach(var item in new Dictionary<string, string> { {"chain","Chaining"}, {"route","Routing"}, {"parallel","Parallel"}, {"agent","Agent"} })
+                {
+                    var wf = item.Key;
+                    var label = item.Value;
+                    <button onclick="setWorkflow('@wf')" id="wf-@wf"
+                        class="wf-btn @(wf == "chain" ? "active" : "") text-xs px-2.5 py-1 rounded font-medium text-muted transition-colors">
+                        @label
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div id="wf-desc" class="bg-surface/60 border-b border-border px-4 py-2 text-xs text-muted shrink-0"></div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+            <div class="bg-card border border-border rounded-xl p-4">
+                <label id="wf-input-label" class="block text-xs font-semibold text-white uppercase tracking-wider mb-2">Topic</label>
+                <div class="flex gap-2">
+                    <input id="workflow-input" type="text" placeholder="e.g. ASP.NET Core EF ORM"
+                        class="flex-1 bg-surface border border-border text-white text-sm rounded-lg px-3 py-2.5 focus:outline-none focus:shadow-[0_0_0_1.5px_#c96442]">
+                    <button id="workflow-run" class="bg-accent hover:bg-accent/80 disabled:opacity-40 text-white px-5 py-2.5 rounded-lg text-sm font-medium shrink-0 transition-opacity">Run</button>
+                </div>
+            </div>
+
+            <div id="workflow-result" class="hidden space-y-3">
+                <div id="wf-steps-container" class="space-y-2"></div>
+                <div id="wf-parallel-container" class="hidden grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+                <div class="bg-card border border-border rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-white uppercase tracking-wider">Final Output</span>
+                        <div class="flex items-center gap-2">
+                            <span id="wf-elapsed" class="text-xs text-muted"></span>
+                            <span id="wf-tokens" class="text-xs text-muted"></span>
+                        </div>
+                    </div>
+                    <div id="wf-final-text" class="text-sm text-gray-300 leading-relaxed msg-content"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+</div>
+
+
+@* JAVASCRIPT *@
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+const csrf = document.querySelector('meta[name="csrf-token"]').content;
+
+// API Routes
+const R = {
+    chat:       '/agent/assistant/chat',
+    stream:     '/agent/assistant/stream',
+    clearChat:  '/agent/assistant/clear',
+    toolsChat:  '/agent/tool/chat',
+    ragQuery:   '/agent/rag/query',
+    evalRun:    '/agent/eval/run',
+    wfChain:    '/agent/workflow/chain',
+    wfRoute:    '/agent/workflow/route',
+    wfParallel: '/agent/workflow/parallelize',
+    wfAgent:    '/agent/workflow/agent',
+    pdfAnalyze: '/agent/pdf/analyze',
+    pdfChat:    '/agent/pdf/chat',
+    // MCP Routes
+    mcpStatus:  '/agent/mcp/status',
+    mcpChat:    '/agent/mcp/chat',
+    mcpGetTools: '/agent/mcp/tools',
+};
+
+let activeTab      = 'chat';
+let activeWorkflow = 'chain';
+let currentFile    = null;
+let mcpConnected   = false;
+let mcpToolsLoaded = [];
+
+// ── Tab switching ──────────────────────────────────────────
+window.setTab = function(tab) {
+    ['chat','stream','tools','mcp','rag','eval','workflow'].forEach(t => {
+        document.getElementById('pane-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        if (btn) btn.classList.toggle('active', t === tab);
+    });
+    activeTab = tab;
+    
+    // Refresh MCP tools list when switching to MCP tab
+    if (tab === 'mcp' && !mcpConnected) {
+        checkMcpStatus();
+    }
+    if (tab === 'mcp' && mcpConnected) {
+        loadMcpToolsList();
+    }
+};
+
+// ── Workflow switching ─────────────────────────────────────
+const wfMeta = {
+    chain:    { label: 'Topic for Blog Post',   ph: 'e.g. ASP.NET Core EF ORM', desc: '<strong class="text-white">Chaining:</strong> Outline → Write Content → Review. Each step feeds into the next.' },
+    route:    { label: 'Your Message',          ph: 'e.g. I have a SQLSTATE error', desc: '<strong class="text-white">Routing:</strong> Classifies your message (code/debug/explain/database) then routes to a specialist prompt.' },
+    parallel: { label: 'Topic to Analyze',      ph: 'e.g. Docker containers',   desc: '<strong class="text-white">Parallelization:</strong> 3 Groq calls run simultaneously — Technical, Beginner, Pros/Cons — then combined.' },
+    agent:    { label: 'High-Level Task',        ph: 'e.g. Write a .NET Core API guide', desc: '<strong class="text-white">Agent Loop:</strong> Plans task → executes each subtask → synthesizes final answer.' },
+};
+
+window.setWorkflow = function(wf) {
+    ['chain','route','parallel','agent'].forEach(w => {
+        const btn = document.getElementById('wf-' + w);
+        btn.classList.toggle('active', w === wf);
+        btn.classList.toggle('text-muted', w !== wf);
+        btn.classList.toggle('text-white', w === wf);
+    });
+    const m = wfMeta[wf];
+    document.getElementById('wf-input-label').textContent        = m.label;
+    document.getElementById('workflow-input').placeholder         = m.ph;
+    document.getElementById('wf-desc').innerHTML                  = m.desc;
+    document.getElementById('workflow-result').classList.add('hidden');
+    activeWorkflow = wf;
+};
+setWorkflow('chain');
+
+// ── MCP Server Status Check ─────────────────────────────────
+async function checkMcpStatus() {
+    try {
+        const response = await fetch(R.mcpStatus, {
+            method: 'GET',
+            headers: { 'RequestVerificationToken': csrf },
+        });
+        const data = await response.json();
+        const statusDiv = document.getElementById('mcp-status');
+        
+        if (data.online) {
+            statusDiv.innerHTML = `<span class="server-online"></span><span class="text-xs text-white">MCP: Connected</span>`;
+            mcpConnected = true;
+            await loadMcpToolsList();
+        } else {
+            statusDiv.innerHTML = `<span class="server-offline"></span><span class="text-xs text-muted">MCP: Offline</span>`;
+            mcpConnected = false;
+        }
+    } catch (e) {
+        console.error('MCP status check failed:', e);
+        document.getElementById('mcp-status').innerHTML = `<span class="server-offline"></span><span class="text-xs text-muted">MCP: Error</span>`;
+        mcpConnected = false;
+    }
+}
+
+// ── Load MCP Tools List ─────────────────────────────────────
+async function loadMcpToolsList() {
+    try {
+        const response = await fetch(R.mcpGetTools, {
+            method: 'GET',
+            headers: { 'RequestVerificationToken': csrf },
+        });
+        const data = await response.json();
+        
+        if (data.status === 'success' && data.tools) {
+            mcpToolsLoaded = data.tools;
+            document.getElementById('mcp-tools-list').textContent = `Tools loaded: ${data.count || data.tools.length}`;
+            
+            const container = document.getElementById('mcp-available-tools');
+            if (data.tools.length > 0) {
+                container.innerHTML = '<div class="flex flex-wrap gap-2">' + 
+                    data.tools.slice(0, 6).map(tool => 
+                        `<span class="mcp-badge">🔧 ${tool.name}</span>`
+                    ).join('') +
+                    (data.tools.length > 6 ? `<span class="text-xs text-muted">+${data.tools.length - 6} more</span>` : '') +
+                    '</div>';
+            } else {
+                container.innerHTML = '<div class="text-xs text-muted italic">No tools available from MCP server.</div>';
+            }
+        }
+    } catch (e) {
+        console.error('Failed to load MCP tools:', e);
+    }
+}
+
+// ── Connect MCP Button ─────────────────────────────────────
+document.getElementById('mcp-connect-btn')?.addEventListener('click', async () => {
+    await checkMcpStatus();
+    if (mcpConnected) {
+        appendMcpMessage('system', '✅ Connected to MCP server successfully! I can now use database tools, file system tools, and Artisan commands.');
+    } else {
+        appendMcpMessage('system', '❌ Cannot connect to MCP server. Please ensure BackgroundService is running.');
+    }
+});
+
+// ── MCP Chat Send ───────────────────────────────────────────
+async function sendMcp() {
+    const input = document.getElementById('mcp-input');
+    const text = input.value.trim();
+    if (!text) return;
+
+    appendMcpMessage('user', text);
+    input.value = '';
+    input.style.height = 'auto';
+
+    const btn = document.getElementById('mcp-send');
+    btn.disabled = true;
+    btn.textContent = '...';
+    showTyping('mcp-messages');
+
+    try {
+        const fd = new FormData();
+        fd.append('message', text);
+        fd.append('enable_memory', document.getElementById('mcp-memory-toggle').checked);
+        fd.append('stream', 'false');
+
+        const data = await fetch(R.mcpChat, {
+            method: 'POST',
+            headers: { 'RequestVerificationToken': csrf },
+            body: fd,
+        }).then(r => r.json());
+
+        removeTyping('mcp-messages');
+
+        if (data.status === 'success') {
+            appendMcpMessage('ai', data.reply, {
+                tools_used: data.tools_used,
+                usage: data.usage,
+                model_used: data.model_used
+            });
+        } else {
+            appendMcpMessage('ai', `<span class="text-red-400">${data.reply || 'Error occurred.'}</span>`);
+        }
+    } catch (e) {
+        removeTyping('mcp-messages');
+        appendMcpMessage('ai', '<span class="text-red-400">Network error. Please try again.</span>');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send';
+    }
+}
+
+// ── Append MCP Message ─────────────────────────────────────
+function appendMcpMessage(role, html, meta = {}) {
+    const isUser = role === 'user';
+    const isSystem = role === 'system';
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-in flex items-start gap-3 ' + (isUser ? 'flex-row-reverse ml-auto max-w-2xl' : 'max-w-2xl');
+
+    let avatar = '';
+    if (isUser) {
+        avatar = `<div class="w-7 h-7 rounded-full bg-gray-700 flex items-center justify-center shrink-0 text-xs font-bold text-gray-300 select-none">U</div>`;
+    } else if (isSystem) {
+        avatar = `<div class="w-7 h-7 rounded-full bg-blue-900/40 border border-blue-700/40 flex items-center justify-center shrink-0 text-blue-400 text-xs font-bold select-none">S</div>`;
+    } else {
+        avatar = `<div class="w-7 h-7 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center shrink-0 text-accent text-xs font-bold select-none">M</div>`;
+    }
+
+    const bubbleCls = isUser
+        ? 'bg-blue-950/60 border border-blue-900/40 rounded-2xl rounded-tr-sm'
+        : 'bg-card border border-border rounded-2xl rounded-tl-sm';
+
+    let extras = '';
+    if (meta.tools_used?.length) {
+        extras += '<div class="mt-2">' + meta.tools_used.map(t => `<span class="mcp-badge">🔧 ${t.tool}</span>`).join('') + '</div>';
+    }
+    if (meta.usage) {
+        extras += `<div class="mt-1.5 text-xs text-muted/60">${meta.usage.input_tokens} in · ${meta.usage.output_tokens} out</div>`;
+    }
+    if (meta.model_used) {
+        extras += `<div class="mt-1.5 text-xs text-muted/60">Model: ${meta.model_used}</div>`;
+    }
+
+    wrap.innerHTML = `${avatar}<div class="${bubbleCls} p-3.5 text-sm leading-relaxed max-w-xl"><div class="msg-content">${md(html)}</div>${extras}</div>`;
+    const container = document.getElementById('mcp-messages');
+    container.appendChild(wrap);
+    container.scrollTop = container.scrollHeight;
+}
+
+document.getElementById('mcp-send')?.addEventListener('click', sendMcp);
+document.getElementById('mcp-input')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMcp(); }
+});
+
+// ── Helpers ────────────────────────────────────────────────
+async function post(url, data) {
+    const fd = new FormData();
+    for(var key in data) { fd.append(key, data[key]); }
+
+    const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'RequestVerificationToken': csrf },
+        body: fd,
+    });
+    return r.json();
+}
+
+async function postForm(url, fd) {
+    const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'RequestVerificationToken': csrf },
+        body: fd,
+    });
+    return r.json();
+}
+
+// ── Markdown-to-HTML renderer ──────────────────────────────
+function md(text) {
+    if (typeof text === 'object') {
+        return '<pre><code>' + JSON.stringify(text, null, 2) + '</code></pre>';
+    }
+    let t = String(text);
+
+    t = t.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) =>
+        `<pre><code class="lang-${lang}">${code.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</code></pre>`);
+
+    t = t.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+
+    t = t.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+    t = t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    t = t.replace(/\*(.+?)\*/g, '<em>$1</em>');
+
+    t = t.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+    t = t.replace(/^## (.+)$/gm,  '<h2>$1</h2>');
+    t = t.replace(/^# (.+)$/gm,   '<h1>$1</h1>');
+
+    t = t.replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>');
+
+    t = t.replace(/^\* (.+)$/gm,    '<li>$1</li>');
+    t = t.replace(/^- (.+)$/gm,     '<li>$1</li>');
+    t = t.replace(/^\d+\. (.+)$/gm, '<li>$1</li>');
+
+    t = t.replace(/(<li>[\s\S]*?<\/li>)(?=\s*<li>|\s*$)/g, m => `<ul>${m}</ul>`);
+    t = t.replace(/<\/ul>\s*<ul>/g, '');
+
+    t = t.replace(/\n{2,}/g, '</p><p>');
+    t = '<p>' + t + '</p>';
+    t = t.replace(/<p>\s*(<(pre|ul|ol|h[1-6]|blockquote))/g, '$1');
+    t = t.replace(/(<\/(pre|ul|ol|h[1-6]|blockquote)>)\s*<\/p>/g, '$1');
+    t = t.replace(/\n/g, '<br>');
+    t = t.replace(/<p>\s*<\/p>/g, '');
+
+    return t;
+}
+
+// ── Auto-resize textarea ───────────────────────────────────
+document.querySelectorAll('textarea').forEach(ta => {
+    ta.addEventListener('input', function() {
+        this.style.height = 'auto';
+        this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    });
+});
+
+// ── Temperature slider ─────────────────────────────────────
+const tempSlider = document.getElementById('temperature');
+document.getElementById('temp-val').textContent = tempSlider.value;
+tempSlider.addEventListener('input', () => {
+    document.getElementById('temp-val').textContent = tempSlider.value;
+});
+
+// ── File Upload Handling ───────────────────────────────────
+const uploadBtn = document.getElementById('upload-btn');
+const fileInput = document.getElementById('file-input');
+const filePreviewContainer = document.getElementById('file-preview-container');
+
+uploadBtn.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', function() {
+    const file = this.files[0];
+    if (!file) return;
+
+    currentFile = file;
+    renderFilePreview(file);
+    uploadBtn.classList.add('has-file');
+});
+
+function renderFilePreview(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    const isImage = ['jpg','jpeg','png','gif','webp','bmp','svg','tiff','tif','ico','heic','heif','avif'].includes(ext);
+
+    let icon = '📄';
+    if (isImage) icon = '🖼️';
+    else if (['pdf'].includes(ext)) icon = '📑';
+    else if (['doc','docx'].includes(ext)) icon = '📝';
+    else if (['xls','xlsx','csv'].includes(ext)) icon = '📊';
+    else if (['ppt','pptx'].includes(ext)) icon = '📽️';
+    else if (['zip','rar','tar','gz','7z'].includes(ext)) icon = '📦';
+    else if (['php','js','ts','py','java','cpp','c','cs','go','rb','rs','swift','kt','html','css','json','xml','sql'].includes(ext)) icon = '💻';
+
+    const size = file.size < 1024 * 1024
+        ? (file.size / 1024).toFixed(1) + ' KB'
+        : (file.size / (1024 * 1024)).toFixed(1) + ' MB';
+
+    let previewHTML = '';
+
+    if (isImage && file.type.startsWith('image/')) {
+        const url = URL.createObjectURL(file);
+        previewHTML = `
+            <div class="file-preview" id="file-preview">
+                <img src="${url}" alt="${file.name}">
+                <div class="file-info">
+                    <div class="file-name">${file.name}</div>
+                    <div class="file-size">${size}</div>
+                </div>
+                <span class="file-remove" onclick="removeFile()">✕</span>
+            </div>`;
+    } else {
+        previewHTML = `
+            <div class="file-preview" id="file-preview">
+                <div class="file-icon">${icon}</div>
+                <div class="file-info">
+                    <div class="file-name">${file.name}</div>
+                    <div class="file-size">${size}</div>
+                </div>
+                <span class="file-remove" onclick="removeFile()">✕</span>
+            </div>`;
+    }
+
+    filePreviewContainer.innerHTML = previewHTML;
+}
+
+window.removeFile = function() {
+    currentFile = null;
+    fileInput.value = '';
+    filePreviewContainer.innerHTML = '';
+    uploadBtn.classList.remove('has-file');
+};
+
+// ── Message Helpers ────────────────────────────────────────
+function appendMsg(containerId, role, html, meta) {
+    const isUser = role === 'user';
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-in flex items-start gap-3 ' + (isUser ? 'flex-row-reverse ml-auto max-w-2xl' : 'max-w-2xl');
+
+    const avatar = isUser
+        ? `<div class="w-7 h-7 rounded-full bg-gray-700 flex items-center justify-center shrink-0 text-xs font-bold text-gray-300 select-none">U</div>`
+        : `<div class="w-7 h-7 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center shrink-0 text-accent text-xs font-bold select-none">A</div>`;
+
+    const bubbleCls = isUser
+        ? 'bg-blue-950/60 border border-blue-900/40 rounded-2xl rounded-tr-sm'
+        : 'bg-card border border-border rounded-2xl rounded-tl-sm';
+
+    let extras = '';
+    if (meta?.web_search) {
+        extras += '<div class="mt-2"><span class="search-badge">🔍 Web Search used</span></div>';
+    }
+    if (meta?.tools_used?.length) {
+        extras += '<div class="mt-2">' + meta.tools_used.map(t => `<span class="tool-pill">🔧 ${t.tool}</span>`).join('') + '</div>';
+    }
+    if (meta?.usage) {
+        extras += `<div class="mt-1.5 text-xs text-muted/60">${meta.usage.input_tokens} in · ${meta.usage.output_tokens} out</div>`;
+    }
+    if (meta?.file_name) {
+        extras += `<div class="mt-1.5 text-xs text-accent/80">📎 ${meta.file_name}</div>`;
+    }
+
+    wrap.innerHTML = `${avatar}<div class="${bubbleCls} p-3.5 text-sm leading-relaxed max-w-xl"><div class="msg-content">${html}</div>${extras}</div>`;
+    const container = document.getElementById(containerId);
+    container.appendChild(wrap);
+    container.scrollTop = container.scrollHeight;
+}
+
+function showTyping(id) {
+    const el = document.createElement('div');
+    el.id = 'typing-' + id;
+    el.className = 'flex items-start gap-3';
+    el.innerHTML = `
+        <div class="w-7 h-7 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center shrink-0 text-accent text-xs font-bold">A</div>
+        <div class="bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-3">
+            <div class="flex gap-1 items-center h-4">
+                <div class="dot w-1.5 h-1.5 bg-accent rounded-full"></div>
+                <div class="dot w-1.5 h-1.5 bg-accent rounded-full"></div>
+                <div class="dot w-1.5 h-1.5 bg-accent rounded-full"></div>
+            </div>
+        </div>`;
+    const container = document.getElementById(id);
+    container.appendChild(el);
+    container.scrollTop = container.scrollHeight;
+}
+function removeTyping(id) {
+    document.getElementById('typing-' + id)?.remove();
+}
+
+// ── CHAT ──────────────────────────────────────────────────
+async function sendChat() {
+    const input = document.getElementById('chat-input');
+    const text  = input.value.trim();
+
+    if (!text && !currentFile) return;
+
+    let userHtml = md(text || ' ');
+
+    appendMsg('chat-messages', 'user', userHtml, currentFile ? { file_name: currentFile.name } : null);
+    input.value = '';
+    input.style.height = 'auto';
+
+    const btn  = document.getElementById('chat-send');
+    const lbl  = document.getElementById('send-label');
+    btn.disabled = true;
+    lbl.textContent = '...';
+    showTyping('chat-messages');
+
+    try {
+        let data;
+
+        if (currentFile) {
+            const fd = new FormData();
+            fd.append('pdf', currentFile);
+            fd.append('message', text || 'Please analyze this file.');
+            data = await postForm(R.pdfAnalyze, fd);
+
+            removeFile();
+        } else {
+            data = await post(R.chat, {
+                message:     text,
+                temperature: parseFloat(document.getElementById('temperature').value),
+                structured:  document.getElementById('opt-structured').checked,
+                web_search:  document.getElementById('opt-web-search').checked,
+            });
+        }
+
+        removeTyping('chat-messages');
+
+        if (data.status === 'success') {
+            const reply = typeof data.reply === 'object' ? data.reply : data.reply;
+            appendMsg('chat-messages', 'ai', md(typeof reply === 'object' ? JSON.stringify(reply, null, 2) : reply), {
+                usage:      data.usage,
+                web_search: data.web_search,
+                file_name:  data.file_name,
+            });
+        } else {
+            appendMsg('chat-messages', 'ai', `<span class="text-red-400">${data.reply || 'Error occurred.'}</span>`);
+        }
+    } catch(e) {
+        removeTyping('chat-messages');
+        appendMsg('chat-messages', 'ai', '<span class="text-red-400">Network error. Check connection.</span>');
+    } finally {
+        btn.disabled = false;
+        lbl.textContent = 'Send';
+    }
+}
+
+document.getElementById('chat-send').addEventListener('click', sendChat);
+document.getElementById('chat-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+document.getElementById('clear-btn').addEventListener('click', async () => {
+    await post(R.clearChat, {});
+    const msgs = document.getElementById('chat-messages');
+    [...msgs.children].slice(1).forEach(c => c.remove());
+});
+
+// ══ STREAMING ═════════════════════════════════════════════
+document.getElementById('stream-send').addEventListener('click', async function() {
+    const text = document.getElementById('stream-input').value.trim();
+    if (!text) return;
+
+    const output = document.getElementById('stream-output');
+    output.textContent = '';
+    document.getElementById('stream-input').value = '';
+    this.disabled = true;
+    this.textContent = '...';
+
+    const stats = document.getElementById('stream-stats');
+    stats.classList.add('hidden');
+    let count = 0, started = Date.now();
+
+    try {
+        const params = new URLSearchParams({
+            message:     text,
+            temperature: '0.7'
+        });
+
+        const es = new EventSource(R.stream + '?' + params.toString());
+
+        es.onmessage = (e) => {
+            if (e.data === '[DONE]') {
+                es.close();
+                stats.classList.remove('hidden');
+                return;
+            }
+            try {
+                const p = JSON.parse(e.data);
+                if (p.text) {
+                    output.textContent += p.text;
+                    count++;
+                    document.getElementById('stream-token-count').textContent = count;
+                    document.getElementById('stream-elapsed').textContent = ((Date.now() - started) / 1000).toFixed(1);
+                }
+            } catch(_) {}
+        };
+        es.onerror = () => { es.close(); };
+    } catch(e) {
+        output.textContent = 'Error: ' + e.message;
+    } finally {
+        this.disabled = false;
+        this.textContent = 'Stream';
+    }
+});
+
+// ══ TOOLS ════════════════════════════════════════════════
+async function sendTools() {
+    const input = document.getElementById('tools-input');
+    const text  = input.value.trim();
+    if (!text) return;
+
+    appendMsg('tools-messages', 'user', md(text));
+    input.value = '';
+    input.style.height = 'auto';
+
+    const btn = document.getElementById('tools-send');
+    btn.disabled = true;
+    btn.textContent = '...';
+    showTyping('tools-messages');
+
+    try {
+        const data = await post(R.toolsChat, { message: text });
+        removeTyping('tools-messages');
+
+        if (data.status === 'success') {
+            appendMsg('tools-messages', 'ai', md(data.reply), {
+                tools_used: data.tools_used,
+                usage:      data.usage,
+            });
+        } else {
+            appendMsg('tools-messages', 'ai', `<span class="text-red-400">${data.reply || 'Error'}</span>`);
+        }
+    } catch(e) {
+        removeTyping('tools-messages');
+        appendMsg('tools-messages', 'ai', '<span class="text-red-400">Network error.</span>');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send';
+    }
+}
+document.getElementById('tools-send').addEventListener('click', sendTools);
+document.getElementById('tools-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendTools(); }
+});
+
+// ══ RAG ══════════════════════════════════════════════════
+document.getElementById('rag-send').addEventListener('click', async function() {
+    const doc      = document.getElementById('rag-document').value.trim();
+    const question = document.getElementById('rag-question').value.trim();
+    const method   = document.getElementById('rag-method').value;
+
+    if (!doc || !question) { alert('Please provide a document and a question.'); return; }
+
+    this.disabled = true;
+    this.textContent = '...';
+    document.getElementById('rag-result').classList.add('hidden');
+
+    try {
+        const data = await post(R.ragQuery, { document: doc, question, method });
+
+        if (data.status === 'success') {
+            document.getElementById('rag-answer').innerHTML = md(data.answer);
+            document.getElementById('rag-badge').textContent = method.toUpperCase();
+            document.getElementById('rag-info').textContent  =
+                (data.retrieved_chunks?.length || 0) + ' chunks retrieved of ' + (data.total_chunks || 0);
+
+            const prev = document.getElementById('rag-chunks-preview');
+            prev.innerHTML = '';
+            (data.retrieved_chunks || []).forEach((c, i) => {
+                const el = document.createElement('div');
+                el.className = 'bg-surface border border-border rounded-lg p-3';
+                el.innerHTML = `
+                    <div class="flex justify-between mb-1">
+                        <span class="text-xs font-mono text-accent">Chunk ${c.rank ?? i+1}</span>
+                        <span class="text-xs text-muted">Score: ${c.score || '—'}</span>
+                    </div>
+                    <p class="text-xs text-gray-400 leading-relaxed">${String(c.text || '').slice(0, 200)}${(c.text?.length > 200 ? '...' : '')}</p>`;
+                prev.appendChild(el);
+            });
+
+            document.getElementById('rag-result').classList.remove('hidden');
+        } else {
+            alert('RAG Error: ' + (data.reply || 'Unknown'));
+        }
+    } catch(e) {
+        alert('Network error: ' + e.message);
+    } finally {
+        this.disabled = false;
+        this.textContent = 'Query';
+    }
+});
+
+// ══ EVAL ════════════════════════════════════════════════
+document.getElementById('eval-run').addEventListener('click', async function() {
+    const topic   = document.getElementById('eval-topic').value.trim();
+    const grading = document.getElementById('eval-grading').value;
+    const num     = parseInt(document.getElementById('eval-num').value);
+
+    if (!topic) { alert('Please enter a topic.'); return; }
+
+    this.disabled = true;
+    this.textContent = 'Running...';
+    document.getElementById('eval-results').classList.add('hidden');
+
+    try {
+        const data = await post(R.evalRun, { topic, grading_mode: grading, num_tests: num });
+
+        if (data.status === 'success') {
+            document.getElementById('eval-total').textContent  = data.total_tests;
+            document.getElementById('eval-passed').textContent = data.passed;
+            document.getElementById('eval-failed').textContent = data.failed;
+            document.getElementById('eval-avg').textContent    = data.average_score + '%';
+            document.getElementById('eval-grading-label').textContent = grading === 'model' ? 'Groq Grading' : 'Code Grading';
+
+            const ind = document.getElementById('eval-individual');
+            ind.innerHTML = '';
+            (data.results || []).forEach(r => {
+                const pass = r.score >= 70;
+                const el   = document.createElement('div');
+                el.className = 'bg-card border ' + (pass ? 'border-green-800/40' : 'border-red-800/40') + ' rounded-xl p-4';
+                el.innerHTML = `
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs text-muted font-mono">Test ${r.index}</span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold ${pass ? 'text-green-400' : 'text-red-400'}">${r.score}/100</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full ${pass ? 'bg-green-900/40 text-green-300' : 'bg-red-900/40 text-red-300'}">${pass ? 'PASS' : 'FAIL'}</span>
+                        </div>
+                    </div>
+                    <p class="text-sm text-white font-medium mb-1.5">${escapeHtml(r.question)}</p>
+                    <p class="text-xs text-muted mb-1"><strong>Expected:</strong> ${escapeHtml(String(r.expected_answer).slice(0,120))}...</p>
+                    <p class="text-xs text-muted mb-1.5"><strong>Got:</strong> ${escapeHtml(String(r.actual_response).slice(0,120))}...</p>
+                    <p class="text-xs text-accent/80 italic">${escapeHtml(r.feedback || '')}</p>`;
+                ind.appendChild(el);
+            });
+            document.getElementById('eval-results').classList.remove('hidden');
+        } else {
+            alert('Eval Error: ' + (data.reply || 'Unknown'));
+        }
+    } catch(e) {
+        alert('Network error: ' + e.message);
+    } finally {
+        this.disabled = false;
+        this.textContent = 'Run Eval';
+    }
+});
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>]/g, function(m) {
+        if (m === '&') return '&amp;';
+        if (m === '<') return '&lt;';
+        if (m === '>') return '&gt;';
+        return m;
+    });
+}
+
+// ══ WORKFLOW ════════════════════════════════════════════
+document.getElementById('workflow-run').addEventListener('click', async function() {
+    const input = document.getElementById('workflow-input').value.trim();
+    if (!input) { alert('Please enter input.'); return; }
+
+    this.disabled = true;
+    this.textContent = '...';
+    document.getElementById('workflow-result').classList.add('hidden');
+
+    const urls = { chain: R.wfChain, route: R.wfRoute, parallel: R.wfParallel, agent: R.wfAgent };
+    const payloads = {
+        chain:    { topic: input },
+        route:    { message: input },
+        parallel: { topic: input },
+        agent:    { task: input, max_steps: 4 },
+    };
+
+    const tStart = Date.now();
+
+    try {
+        const data = await post(urls[activeWorkflow], payloads[activeWorkflow]);
+
+        if (data.status !== 'success') { alert('Error: ' + (data.reply || 'Unknown')); return; }
+
+        document.getElementById('wf-elapsed').textContent = ((Date.now() - tStart) / 1000).toFixed(1) + 's';
+        document.getElementById('wf-tokens').textContent = data.total_usage
+            ? `${data.total_usage.input_tokens} in · ${data.total_usage.output_tokens} out` : '';
+
+        const stepsCont    = document.getElementById('wf-steps-container');
+        const parallelCont = document.getElementById('wf-parallel-container');
+        stepsCont.innerHTML    = '';
+        parallelCont.innerHTML = '';
+        parallelCont.classList.add('hidden');
+
+        if (activeWorkflow === 'parallel') {
+            parallelCont.classList.remove('hidden');
+            (data.results || []).forEach(r => {
+                const col = document.createElement('div');
+                col.className = 'bg-card border border-border rounded-xl p-3';
+                col.innerHTML = `<p class="text-xs font-semibold text-accent mb-2">${r.name}</p>
+                    <div class="text-xs text-gray-400 leading-relaxed msg-content">${md(r.output)}</div>`;
+                parallelCont.appendChild(col);
+            });
+        } else {
+            const key = activeWorkflow === 'agent' ? 'agent_steps' : 'steps';
+            (data[key] || []).forEach(step => {
+                const el = document.createElement('div');
+                el.className = 'bg-card border border-border rounded-xl p-3';
+                const title = activeWorkflow === 'agent'
+                    ? `Agent Step ${step.step} — ${step.subtask || ''}`
+                    : `Step ${step.step} — ${step.name || ''}`;
+                el.innerHTML = `<p class="text-xs font-semibold text-accent mb-2">${title}</p>
+                    <div class="text-xs text-gray-400 leading-relaxed msg-content">${md(String(step.output || '').slice(0, 350))}${(step.output?.length > 350 ? '...' : '')}</div>`;
+                stepsCont.appendChild(el);
+            });
+
+            if (activeWorkflow === 'route' && data.category) {
+                const badge = document.createElement('div');
+                badge.className = 'bg-card border border-border rounded-xl p-3 flex items-center gap-2';
+                badge.innerHTML = `<span class="text-xs text-muted">Detected:</span> <span class="sbadge">${data.category}</span>`;
+                stepsCont.prepend(badge);
+            }
+        }
+
+        const finalText = data.final_output ?? data.reply ?? data.combined_summary ?? '';
+        document.getElementById('wf-final-text').innerHTML = md(finalText);
+        document.getElementById('workflow-result').classList.remove('hidden');
+
+    } catch(e) {
+        alert('Network error: ' + e.message);
+    } finally {
+        this.disabled = false;
+        this.textContent = 'Run';
+    }
+});
+document.getElementById('workflow-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('workflow-run').click();
+});
+
+// Initial MCP status check
+checkMcpStatus();
+
+}); // DOMContentLoaded
+</script>
+
+</body>
+</html>
